@@ -1,10 +1,8 @@
 (() => {
-  const backupStatus = byId('backup-status');
   const sharedStatus = byId('shared-status');
   const sharedMessage = byId('shared-message');
   const sharedList = byId('shared-list');
   const sharedName = byId('shared-name');
-  const migrate = byId('migrate-local');
   let client, editing;
   let rows = [];
   let busy = false;
@@ -24,46 +22,6 @@
       ) && Object.keys(item.layout).length === Object.keys(defaults).length;
   }
 
-  byId('backup-local').addEventListener('click', () => {
-    const url = URL.createObjectURL(new Blob(
-      [JSON.stringify({version: 1, templates}, null, 2)], {type: 'application/json'}
-    ));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'nametag-local-templates.json';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    backupStatus.textContent = '브라우저 템플릿 ' + templates.length + '개를 백업했습니다.';
-  });
-
-  const backupFile = byId('backup-file');
-  byId('restore-local').addEventListener('click', () => backupFile.click());
-  backupFile.addEventListener('change', async () => {
-    const file = backupFile.files[0];
-    backupFile.value = '';
-    if (!file) return;
-    try {
-      if (file.size > 2_000_000) throw new Error();
-      const backup = JSON.parse(await file.text());
-      if (backup?.version !== 1 || !Array.isArray(backup.templates) ||
-          !backup.templates.every(validTemplate)) throw new Error();
-      const merged = new Map(templates.map(item => [item.name, item]));
-      const before = merged.size;
-      for (const item of backup.templates) {
-        if (!merged.has(item.name)) merged.set(item.name, item);
-      }
-      const next = [...merged.values()];
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      templates = next;
-      renderTemplates();
-      const added = next.length - before;
-      backupStatus.textContent = added + '개를 가져왔습니다. 같은 이름 ' +
-        (backup.templates.length - added) + '개는 건너뛰었습니다.';
-    } catch {
-      backupStatus.textContent = '백업을 가져오지 못했습니다. 이 사이트에서 받은 JSON 파일인지 확인해 주세요.';
-    }
-  });
-
   function renderShared() {
     const selected = sharedList.value;
     sharedList.length = 1;
@@ -71,7 +29,7 @@
     sharedList.value = rows.some(row => row.id === selected) ? selected : '';
     const current = editing && rows.find(row => row.id === editing.id);
     const stale = editing && (!current || current.version !== editing.version);
-    for (const action of ['shared-create', 'shared-load', 'shared-update', 'shared-delete', 'migrate-local']) {
+    for (const action of ['shared-create', 'shared-load', 'shared-update', 'shared-delete']) {
       byId(action).disabled = busy ||
         ((action === 'shared-update' || action === 'shared-delete') && (!editing || stale));
     }
@@ -126,7 +84,6 @@
     editing = selected;
     layout = structuredClone(selected.layout);
     sharedName.value = selected.name;
-    templateSelect.value = '';
     renderControls();
     refreshPreview();
     renderShared();
@@ -173,27 +130,6 @@
   byId('shared-update').addEventListener('click', () => void changeShared(false));
   byId('shared-delete').addEventListener('click', () => void changeShared(true));
 
-  migrate.addEventListener('click', () => void runShared(async () => {
-    const source = templates.filter(validTemplate);
-    if (!source.length) {
-      backupStatus.textContent = '복사할 브라우저 템플릿이 없습니다.';
-      return;
-    }
-    if (!window.confirm('브라우저 템플릿 ' + source.length + '개를 팀에 공유할까요?')) return;
-    let copied = 0;
-    let skipped = 0;
-    for (const {name, layout} of source) {
-      const {error} = await client.from('nametag_templates').insert({name, layout});
-      if (error?.code === '23505') skipped++;
-      else if (error) break;
-      else copied++;
-    }
-    const remaining = source.length - copied - skipped;
-    backupStatus.textContent = copied + '개 복사 · ' + skipped + '개 이름 중복' +
-      (remaining ? ' · ' + remaining + '개 미완료. 연결을 확인한 뒤 다시 시도해 주세요.' : '');
-    await refresh();
-  }));
-
   async function initialize() {
     const {url, publishableKey} = window.NAMETAG_SUPABASE || {};
     if (!url || !publishableKey) return;
@@ -212,7 +148,6 @@
       return;
     }
     byId('shared-controls').hidden = false;
-    migrate.hidden = false;
     client.channel('nametag-public-templates')
       .on('postgres_changes', {event: '*', schema: 'public', table: 'nametag_templates'}, () => void refresh())
       .subscribe(status => {
