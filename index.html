@@ -44,6 +44,7 @@ input:focus{border-color:#287152;box-shadow:0 0 0 3px #d9eddf}
 .settings-row label{margin:0;flex:1 1 170px;max-width:310px}
 .settings-row select{display:block;width:100%;height:47px;margin-top:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#f9faf6;color:inherit;font:inherit}
 .templates{border-top:1px solid var(--line);padding-top:14px}
+.templates summary{margin-top:8px}
 #template-status{margin-top:8px}
 #template-status:empty{display:none}
 .settings summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--green)}
@@ -94,11 +95,39 @@ footer{display:flex;justify-content:space-between;gap:12px;color:var(--muted);fo
   </div>
   <div class="adjustments" id="adjustments"></div>
   <div class="settings-row templates">
-    <label>저장된 템플릿<select id="templates"><option value="">템플릿 선택</option></select></label>
+    <label>이 브라우저의 템플릿<select id="templates"><option value="">템플릿 선택</option></select></label>
     <label>템플릿 이름<input id="template-name" maxlength="40" placeholder="예: 행사 접수용"></label>
     <button type="button" class="btn" id="save-template">현재 설정 저장</button>
   </div>
   <p id="template-status" role="status"></p>
+  <details class="templates">
+    <summary>이 브라우저 템플릿 백업 및 이전</summary>
+    <div class="settings-row">
+      <button type="button" class="btn" id="backup-local">JSON 백업 받기</button>
+      <button type="button" class="btn" id="restore-local">백업 파일 가져오기</button>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      <button type="button" class="btn" id="migrate-local" hidden>브라우저 템플릿을 공용으로 복사</button>
+    </div>
+    <p id="backup-status" role="status"></p>
+  </details>
+  <details class="templates">
+    <summary>공용 템플릿</summary>
+    <p id="shared-status" role="status">Supabase 연결 설정이 필요합니다.</p>
+    <div id="shared-controls" hidden>
+      <div class="settings-row">
+        <label>공용 템플릿<select id="shared-list"><option value="">템플릿 선택</option></select></label>
+        <button type="button" class="btn" id="shared-load">불러오기</button>
+        <label>공용 템플릿 이름<input id="shared-name" maxlength="40"></label>
+      </div>
+      <div class="settings-row">
+        <button type="button" class="btn" id="shared-create">새 공용 템플릿 저장</button>
+        <button type="button" class="btn" id="shared-update" disabled>불러온 템플릿 수정</button>
+        <button type="button" class="btn" id="shared-delete" disabled>불러온 템플릿 삭제</button>
+      </div>
+      <p id="shared-editing"></p>
+      <p id="shared-message" role="status"></p>
+    </div>
+  </details>
 </details>
 <section id="entry" class="grid">
   <form id="form" class="card">
@@ -372,4 +401,6 @@ fontReady.then(() => {
   if (!byId('entry').hidden) drawBadge(values(), true);
 });
 </script>
+<script src="./supabase-config.js"></script>
+<script src="./shared-templates.js"></script>
 </html>
