@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5f6f0">
 <title>네임택 스튜디오</title>
-<link rel="preload" href="./ONE-Mobile-Title.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="./PyeojinGothic-Bold.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-@font-face{font-family:"OneStoreMobileGothicTitleFont";src:url("./ONE-Mobile-Title.woff") format("woff");font-weight:normal;font-display:swap}
+@font-face{font-family:"PyeojinGothic";src:url("./PyeojinGothic-Bold.woff2") format("woff2");font-weight:700;font-display:swap}
 :root{font-family:Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif;color:#182923;background:#f5f6f0;--green:#154a36;--line:#dce2d7;--muted:#54665c}
 *{box-sizing:border-box}
 body{margin:0}
@@ -40,6 +40,12 @@ input{display:block;width:100%;height:47px;border:1px solid #dce2d9;border-radiu
 input::placeholder{color:#6c7970}
 input:focus{border-color:#287152;box-shadow:0 0 0 3px #d9eddf}
 .settings{margin-bottom:15px;padding:15px 18px}
+.settings-row{display:flex;align-items:end;flex-wrap:wrap;gap:12px;margin-top:16px}
+.settings-row label{margin:0;flex:1 1 170px;max-width:310px}
+.settings-row select{display:block;width:100%;height:47px;margin-top:8px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:#f9faf6;color:inherit;font:inherit}
+.templates{border-top:1px solid var(--line);padding-top:14px}
+#template-status{margin-top:8px}
+#template-status:empty{display:none}
 .settings summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--green)}
 .adjustments{display:flex;align-items:end;flex-wrap:wrap;gap:14px 22px;padding-top:16px}
 .adjustment{display:grid;gap:6px;font-size:13px;font-weight:750}
@@ -80,6 +86,20 @@ footer{display:flex;justify-content:space-between;gap:12px;color:var(--muted);fo
   <h1 id="title" tabindex="-1">네임택 만들기</h1>
   <p id="subtitle">참가자 정보를 입력하고 A4 용지에 맞춰 네임택을 출력하세요.</p>
 </div>
+<details class="card settings" id="settings">
+  <summary>출력 설정 · 템플릿 및 글자 조정</summary>
+  <div class="settings-row">
+    <label>조정 대상<select id="target"></select></label>
+    <button type="button" class="btn" id="reset-layout">기본값으로</button>
+  </div>
+  <div class="adjustments" id="adjustments"></div>
+  <div class="settings-row templates">
+    <label>저장된 템플릿<select id="templates"><option value="">템플릿 선택</option></select></label>
+    <label>템플릿 이름<input id="template-name" maxlength="40" placeholder="예: 행사 접수용"></label>
+    <button type="button" class="btn" id="save-template">현재 설정 저장</button>
+  </div>
+  <p id="template-status" role="status"></p>
+</details>
 <section id="entry" class="grid">
   <form id="form" class="card">
     <h2>참가자 정보</h2>
@@ -99,33 +119,6 @@ footer{display:flex;justify-content:space-between;gap:12px;color:var(--muted);fo
     <button class="btn" id="edit">← 정보 수정</button>
     <button class="btn primary" id="print">출력하기 <span aria-hidden="true">↗</span></button>
   </div>
-  <details class="card settings" id="settings">
-    <summary>위치 및 글자 크기 조정</summary>
-    <div class="adjustments">
-      <div class="adjustment"><span>좌우 위치</span>
-        <div class="stepper">
-          <button type="button" class="btn" data-setting="x" data-direction="-1" aria-label="왼쪽으로 1mm">−</button>
-          <output id="value-x" aria-label="좌우 위치"></output>
-          <button type="button" class="btn" data-setting="x" data-direction="1" aria-label="오른쪽으로 1mm">+</button>
-        </div>
-      </div>
-      <div class="adjustment"><span>상하 위치</span>
-        <div class="stepper">
-          <button type="button" class="btn" data-setting="y" data-direction="-1" aria-label="위로 1mm">−</button>
-          <output id="value-y" aria-label="상하 위치"></output>
-          <button type="button" class="btn" data-setting="y" data-direction="1" aria-label="아래로 1mm">+</button>
-        </div>
-      </div>
-      <div class="adjustment"><span>글자 크기</span>
-        <div class="stepper">
-          <button type="button" class="btn" data-setting="size" data-direction="-1" aria-label="글자 크기 줄이기">−</button>
-          <output id="value-size" aria-label="글자 크기"></output>
-          <button type="button" class="btn" data-setting="size" data-direction="1" aria-label="글자 크기 키우기">+</button>
-        </div>
-      </div>
-      <button type="button" class="btn" id="reset-layout">기본값으로</button>
-    </div>
-  </details>
   <div class="card print-stage">
     <span class="pill">A4 · 210 × 297 mm</span>
     <div class="paper" id="paper"><img id="paper-badge" alt="A4 용지에 배치된 네임택 글자"></div>
@@ -141,17 +134,34 @@ const form = byId('form');
 const badge = byId('badge');
 const context = badge.getContext('2d');
 const pixelsPerMm = 12;
-const defaults = {x: 4, y: 15, size: 100};
-const layout = {...defaults};
-const limits = {
-  x: {min: -2, max: 120, step: 1},
-  y: {min: 0, max: 237, step: 1},
-  size: {min: 50, max: 175, step: 5}
+const fields = {company: '회사명', name: '성함', role: '직급'};
+const defaults = {
+  all: {x: 0, y: 0, size: 100},
+  company: {x: 0, y: 0, size: 100, width: 100},
+  name: {x: 0, y: 0, size: 100, width: 100},
+  role: {x: 0, y: 0, size: 100, width: 100}
 };
-const badgeFont = '"OneStoreMobileGothicTitleFont"';
+const limits = {
+  x: {min: -40, max: 40, step: 1, label: '좌우 위치', unit: ' mm'},
+  y: {min: -40, max: 40, step: 1, label: '상하 위치', unit: ' mm'},
+  size: {min: 30, max: 175, step: 5, label: '글자 크기', unit: '%'},
+  width: {min: 25, max: 175, step: 5, label: '가로 배율', unit: '%'}
+};
+const storageKey = 'nametag-layout-templates-v1';
+let layout = structuredClone(defaults);
+let templates = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey));
+  if (Array.isArray(saved)) templates = saved;
+} catch {
+  // Storage can be unavailable in restricted browser sessions.
+}
+const badgeFont = '"PyeojinGothic"';
 const fontFamily = badgeFont + ', Arial, "Noto Sans CJK KR", "Malgun Gothic", sans-serif';
 let printDetails;
-const fontReady = document.fonts.load('16px ' + badgeFont, '회사명 성함 직급')
+const fontWeight = 700;
+const canvasFont = size => fontWeight + ' ' + size + 'px ' + fontFamily;
+const fontReady = document.fonts.load(canvasFont(16), '회사명 성함 직급')
   .catch(() => []);
 
 function values() {
@@ -162,63 +172,152 @@ function drawBadge([company, name, role], preview) {
   context.setTransform(pixelsPerMm, 0, 0, pixelsPerMm, 0, 0);
   context.clearRect(0, 0, 90, 60);
   context.textBaseline = 'alphabetic';
-  const sizeRatio = preview ? 1 : layout.size / 100;
-  const fontScale = 1.5 * sizeRatio;
-  const nameSize = 11 * fontScale;
-  const roleSize = 6 * fontScale;
-  const companyBaseline = 6 + 8 * sizeRatio;
-  const nameBaseline = 6 + 26 * sizeRatio;
-  const text = (value, x, y, size, width, placeholder) => {
-    context.font = size + 'px ' + fontFamily;
+  const overall = layout.all.size / 100;
+  function measure(key, value, baseSize) {
+    const settings = layout[key];
+    const size = baseSize * overall * settings.size / 100;
+    const text = value || fields[key];
+    context.font = canvasFont(size);
+    return {settings, size, text, width: context.measureText(text).width * settings.width / 100};
+  }
+  function paint(item, x, y, available, placeholder) {
+    context.font = canvasFont(item.size);
     context.fillStyle = placeholder ? '#687b70' : '#151515';
-    context.fillText(value, x, y, width);
-  };
-  text(company || '회사명', 4, companyBaseline, 6.2 * fontScale, 82, preview && !company);
-  const displayName = name || '성함';
-  const displayRole = role || '직급';
-  context.font = nameSize + 'px ' + fontFamily;
-  const nameWidth = context.measureText(displayName).width;
-  context.font = roleSize + 'px ' + fontFamily;
-  const roleWidth = context.measureText(displayRole).width;
-  const gap = 2.1;
-  const scale = Math.min(1, (82 - gap) / (nameWidth + roleWidth));
-  text(displayName, 4, nameBaseline, nameSize * scale, 82, preview && !name);
-  text(displayRole, 4 + nameWidth * scale + gap, nameBaseline, roleSize * scale, 82, preview && !role);
+    if (available > 0) {
+      context.save();
+      context.translate(x, y + item.settings.y);
+      context.scale(item.settings.width / 100, 1);
+      context.fillText(item.text, 0, 0, available / (item.settings.width / 100));
+      context.restore();
+    }
+  }
+
+  const companyText = measure('company', company, 9.3);
+  const nameText = measure('name', name, 16.5);
+  const roleText = measure('role', role, 9);
+  const companyX = 4 + companyText.settings.x;
+  const nameX = 4 + nameText.settings.x;
+  const baseline = 6 + 26 * overall;
+  const roleReserve = Math.min(24, roleText.width);
+  const nameAvailable = Math.max(1, 86 - nameX - 2.1 - roleReserve - Math.max(0, roleText.settings.x));
+  const roleX = nameX + Math.min(nameAvailable, nameText.width) + 2.1 + roleText.settings.x;
+  paint(companyText, companyX, 6 + 8 * overall, 86 - companyX, preview && !company);
+  paint(nameText, nameX, baseline, nameAvailable, preview && !name);
+  paint(roleText, roleX, baseline, 86 - roleX, preview && !role);
 }
 
 function renderOutput() {
   drawBadge(printDetails, false);
   const image = badge.toDataURL('image/png');
+  const x = 4 + layout.all.x;
+  const y = 15 + layout.all.y;
   const printSheet = byId('print-sheet');
-  printSheet.style.setProperty('--badge-left', layout.x + 'mm');
-  printSheet.style.setProperty('--badge-top', layout.y + 'mm');
+  printSheet.style.setProperty('--badge-left', x + 'mm');
+  printSheet.style.setProperty('--badge-top', y + 'mm');
   printSheet.src = image;
   const paper = byId('paper');
-  paper.style.setProperty('--badge-left', (layout.x / 210 * 100) + '%');
-  paper.style.setProperty('--badge-top', (layout.y / 297 * 100) + '%');
+  paper.style.setProperty('--badge-left', (x / 210 * 100) + '%');
+  paper.style.setProperty('--badge-top', (y / 297 * 100) + '%');
   byId('paper-badge').src = image;
-  for (const axis of ['x', 'y']) {
-    const offset = layout[axis] - defaults[axis];
-    byId('value-' + axis).value = (offset > 0 ? '+' : '') + offset + ' mm';
-  }
-  byId('value-size').value = layout.size + '%';
-  for (const button of byId('settings').querySelectorAll('button[data-setting]')) {
-    const {setting, direction} = button.dataset;
-    button.disabled = layout[setting] === limits[setting][direction === '1' ? 'max' : 'min'];
+}
+
+function refreshPreview() {
+  if (!byId('output').hidden) renderOutput();
+  else drawBadge(values(), true);
+}
+
+const target = byId('target');
+target.add(new Option('전체', 'all'));
+for (const [key, label] of Object.entries(fields)) target.add(new Option(label, key));
+
+function renderControls() {
+  const selected = layout[target.value];
+  for (const control of byId('adjustments').children) {
+    const key = control.dataset.key;
+    control.hidden = !(key in selected);
+    if (control.hidden) continue;
+    const value = selected[key];
+    const config = limits[key];
+    control.querySelector('output').value = (config.unit === ' mm' && value > 0 ? '+' : '') + value + config.unit;
+    control.querySelector('[data-direction="-1"]').disabled = value <= config.min;
+    control.querySelector('[data-direction="1"]').disabled = value >= config.max;
   }
 }
 
-byId('settings').addEventListener('click', event => {
-  const button = event.target.closest('button[data-setting]');
+for (const [key, config] of Object.entries(limits)) {
+  const control = document.createElement('div');
+  control.className = 'adjustment';
+  control.dataset.key = key;
+  control.innerHTML = '<span>' + config.label + '</span><div class="stepper">' +
+    '<button type="button" class="btn" data-direction="-1" aria-label="' + config.label + ' 감소">−</button>' +
+    '<output aria-label="' + config.label + '"></output>' +
+    '<button type="button" class="btn" data-direction="1" aria-label="' + config.label + ' 증가">+</button></div>';
+  byId('adjustments').append(control);
+}
+target.addEventListener('change', renderControls);
+byId('adjustments').addEventListener('click', event => {
+  const button = event.target.closest('button[data-direction]');
   if (!button) return;
-  const {setting, direction} = button.dataset;
-  layout[setting] += Number(direction) * limits[setting].step;
-  renderOutput();
+  const key = button.closest('.adjustment').dataset.key;
+  layout[target.value][key] += Number(button.dataset.direction) * limits[key].step;
+  templateSelect.value = '';
+  setStatus('');
+  renderControls();
+  refreshPreview();
+});
+
+const templateSelect = byId('templates');
+const templateName = byId('template-name');
+const setStatus = message => { byId('template-status').textContent = message; };
+
+function renderTemplates(selected = '') {
+  templateSelect.length = 1;
+  templates.forEach(({name}, index) => templateSelect.add(new Option(name, String(index))));
+  templateSelect.value = selected;
+}
+renderTemplates();
+renderControls();
+
+templateSelect.addEventListener('change', () => {
+  if (templateSelect.value === '') return;
+  const template = templates[Number(templateSelect.value)];
+  layout = structuredClone(template.layout);
+  templateName.value = template.name;
+  renderControls();
+  refreshPreview();
+  setStatus('템플릿을 적용했습니다.');
+});
+
+byId('save-template').addEventListener('click', () => {
+  const name = templateName.value.trim();
+  if (!name) {
+    setStatus('저장할 템플릿 이름을 입력해 주세요.');
+    templateName.focus();
+    return;
+  }
+  const next = templates.slice();
+  const existing = next.findIndex(template => template.name === name);
+  if (existing >= 0 && !window.confirm('같은 이름의 템플릿을 현재 설정으로 업데이트할까요?')) return;
+  const index = existing >= 0 ? existing : next.length;
+  next[index] = {name, layout: structuredClone(layout)};
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    setStatus('이 브라우저에 템플릿을 저장할 수 없습니다.');
+    return;
+  }
+  templates = next;
+  renderTemplates(String(index));
+  setStatus('이 브라우저에 템플릿을 저장했습니다.');
 });
 
 byId('reset-layout').addEventListener('click', () => {
-  Object.assign(layout, defaults);
-  renderOutput();
+  layout = structuredClone(defaults);
+  templateSelect.value = '';
+  templateName.value = '';
+  setStatus('');
+  renderControls();
+  refreshPreview();
 });
 
 function showPage(moveFocus = false) {
@@ -259,7 +358,6 @@ form.addEventListener('submit', async event => {
     return;
   }
   printDetails = details;
-  Object.assign(layout, defaults);
   renderOutput();
   location.hash = 'print';
 });
